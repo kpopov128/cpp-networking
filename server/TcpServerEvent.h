@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Socket.h"
+#include "TcpSocket.h"
 
 #include <optional>
 #include <thread>
@@ -19,8 +19,8 @@ public:
         eShutdownRequested,
     };
 
-    static TcpServerEvent CreateClientAccepted(Socket&& socket)         { return TcpServerEvent(std::move(socket)); }
-    static TcpServerEvent CreateClientDisconnected(std::thread::id id)  { return TcpServerEvent(id); };
+    static TcpServerEvent CreateClientAccepted(TcpSocket&& socket)         { return TcpServerEvent(std::move(socket)); }
+    static TcpServerEvent CreateClientDisconnected(std::thread::id id)  { return TcpServerEvent(id); }
     static TcpServerEvent CreateShutdownRequested()                     { return TcpServerEvent(TcpServerEvent::Type::eShutdownRequested); }
 
 private:
@@ -29,7 +29,7 @@ private:
     {
     }
 
-    explicit TcpServerEvent(Socket&& socket)
+    explicit TcpServerEvent(TcpSocket&& socket)
         : eventType(Type::eClientAccepted), clientSocket(std::move(socket))
     {
     }
@@ -41,7 +41,7 @@ private:
 
 public:
     Type eventType;
-    std::optional<Socket> clientSocket;
+    std::optional<TcpSocket> clientSocket;
     std::optional<std::thread::id> threadId;
 };
 

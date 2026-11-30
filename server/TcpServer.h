@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Socket.h"
+#include "TcpSocket.h"
 #include "NetworkRuntime.h"
 #include "ClientConnection.h"
 #include "TcpServerEvent.h"
@@ -36,7 +36,7 @@ private:
     std::mutex eventsMutex;
     std::condition_variable eventsCondition;
     NetworkRuntime winsockRuntime;
-    Socket serverSocket;
+    TcpSocket serverSocket;
     std::queue<TcpServerEvent> serverEvents;
     std::atomic<bool> shutdownRequested{false};
     std::unordered_map<std::thread::id, std::unique_ptr<ClientConnection>> clientConnections;

@@ -15,6 +15,10 @@ add_library(common STATIC
     common/Socket.h
     common/SocketPlatform.h
     common/Socket.cpp
+    common/TcpSocket.h
+    common/TcpSocket.cpp
+    common/UdpSocket.h
+    common/UdpSocket.cpp
     common/Thread.h
     common/Thread.cpp
     common/NetworkRuntime.h

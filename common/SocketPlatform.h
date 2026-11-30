@@ -37,6 +37,11 @@ inline void ShutdownSocket(SocketHandle socket) noexcept
     shutdown(socket, SD_BOTH);
 }
 
+inline int ConfigureServerSocket(SocketHandle socket)
+{
+    return 0;
+}
+
 #else
 
 using SocketHandle = int;
@@ -44,6 +49,12 @@ using SocketHandle = int;
 inline constexpr SocketHandle InvalidSocket = -1;
 inline constexpr int SocketError = -1;
 inline constexpr int SendFlags = MSG_NOSIGNAL;
+
+inline int ConfigureServerSocket(SocketHandle socket)
+{
+    const int enabled = 1;
+    return setsockopt(socket, SOL_SOCKET, SO_REUSEADDR, &enabled, sizeof(enabled));
+}
 
 inline int GetLastSocketError() noexcept
 {

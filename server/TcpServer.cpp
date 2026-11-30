@@ -10,6 +10,10 @@ namespace networking
 TcpServer::TcpServer(const std::string& address, uint16_t port)
 {
     std::cout << "Server socket created!" << std::endl;
+
+    std::cout << "Configuring server socket ... " << std::endl;
+    serverSocket.ConfigureServerSocket();
+
     std::cout << "Binding server socket to address : " << address << ":" << port << "..." << std::endl;
 
     serverSocket.Bind(address, port);
@@ -81,7 +85,7 @@ void TcpServer::AcceptClients()
 {
     while (!shutdownRequested.load())
     {
-        std::optional<Socket> client;
+        std::optional<TcpSocket> client;
 
         try
         {

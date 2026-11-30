@@ -9,30 +9,22 @@ namespace networking
 
 class Socket
 {
+protected:
+    Socket(const int addressFamily, const int socketType, const int protocol);
+    explicit Socket(SocketHandle socket) : socketHandle{socket} {}
+
 public:
-	Socket();
-    Socket(SocketHandle socket) : socketHandle{socket} {}
 	Socket(Socket&& b) noexcept;
 	Socket(const Socket& b) = delete;
-	~Socket();
+    virtual ~Socket();
 
 	Socket& operator=(const Socket& b) = delete;
 	Socket& operator=(Socket&& b) noexcept;
 
-	Socket Accept();
 	void Bind(const std::string& ipAddress, uint16_t port);
-	void Close() noexcept;
-	void Connect(const std::string& ipAddress, uint16_t port);
-	void Listen(int backlog = SOMAXCONN);
-    void Shutdown() noexcept;
+    void Close() noexcept;
 
-	int Send(const void* data, int size);
-	void SendAll(const void* data, int size);
-
-	int Recv(void* buffer, int size);
-    bool RecvAll(void* buffer, int size);
-
-private:
+protected:
     SocketHandle socketHandle{InvalidSocket};
 };
 

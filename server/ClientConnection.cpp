@@ -9,7 +9,7 @@
 namespace networking
 {
 
-ClientConnection::ClientConnection(Socket&& socket, std::function<void(const std::thread::id)>&& disconnectedCb)
+ClientConnection::ClientConnection(TcpSocket&& socket, std::function<void(const std::thread::id)>&& disconnectedCb)
     : clientSocket{std::move(socket)}, clientDisconnectedCb{std::move(disconnectedCb)}, clientThread{[this]{HandleConnection();}}
 {
 

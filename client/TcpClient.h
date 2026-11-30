@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Socket.h"
+#include "TcpSocket.h"
 
 #include <string>
 #include <cstdint>
@@ -20,7 +20,7 @@ public:
     std::optional<std::string> ReceiveMessage();
 
 private:
-    Socket clientSocket;
+    TcpSocket clientSocket;
     std::string serverAddress;
     uint16_t serverPort;
 };

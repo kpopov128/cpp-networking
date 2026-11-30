@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Socket.h"
+#include "TcpSocket.h"
 #include "Thread.h"
 
 #include <functional>
@@ -11,7 +11,7 @@ namespace networking
 class ClientConnection
 {
 public:
-    ClientConnection(Socket&& socket, std::function<void(const std::thread::id)>&& disconnectedCb);
+    ClientConnection(TcpSocket&& socket, std::function<void(const std::thread::id)>&& disconnectedCb);
 
     ~ClientConnection() { Stop(); }
 
@@ -29,7 +29,7 @@ private:
     void HandleConnection();
 
 private:
-    Socket clientSocket;
+    TcpSocket clientSocket;
     std::function<void(const std::thread::id)> clientDisconnectedCb;
     Thread clientThread;
 };

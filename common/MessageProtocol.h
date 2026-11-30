@@ -6,12 +6,12 @@
 
 namespace networking
 {
-class Socket;
+class TcpSocket;
 
 namespace protocol
 {
 
-	void SendMessage(Socket& socket, std::string_view message);
-    std::optional<std::string> ReceiveMessage(Socket& socket);
+    void SendMessage(TcpSocket& socket, std::string_view message);
+    std::optional<std::string> ReceiveMessage(TcpSocket& socket);
 
 }}

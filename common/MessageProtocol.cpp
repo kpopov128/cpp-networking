@@ -1,5 +1,5 @@
 #include "MessageProtocol.h"
-#include "Socket.h"
+#include "TcpSocket.h"
 
 #include <cstdint>
 #include <stdexcept>
@@ -15,7 +15,7 @@ namespace
     static_assert(MAX_MESSAGE_SIZE <= std::numeric_limits<int>::max(), "MAX_MESSAGE_SIZE exceeds the supported socket buffer size");
 }
 
-void SendMessage(Socket& socket, std::string_view message)
+void SendMessage(TcpSocket& socket, std::string_view message)
 {
     if (message.size() > MAX_MESSAGE_SIZE)
         throw std::invalid_argument("Invalid send request buffer size from client!");
@@ -27,7 +27,7 @@ void SendMessage(Socket& socket, std::string_view message)
     socket.SendAll(message.data(), messageLength);
 }
 
-std::optional<std::string> ReceiveMessage(Socket& socket)
+std::optional<std::string> ReceiveMessage(TcpSocket& socket)
 {
     uint32_t networkLength = 0;
 

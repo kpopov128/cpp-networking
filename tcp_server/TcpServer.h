@@ -1,7 +1,7 @@
 #pragma once
 
-#include "TcpSocket.h"
-#include "NetworkRuntime.h"
+#include "common/tcp/TcpSocket.h"
+#include "common/NetworkRuntime.h"
 #include "ClientConnection.h"
 #include "TcpServerEvent.h"
 

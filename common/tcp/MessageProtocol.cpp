@@ -1,5 +1,5 @@
-#include "MessageProtocol.h"
-#include "TcpSocket.h"
+#include "common/tcp/MessageProtocol.h"
+#include "common/tcp/TcpSocket.h"
 
 #include <cstdint>
 #include <stdexcept>

@@ -1,5 +1,5 @@
 #include "ClientConnection.h"
-#include "MessageProtocol.h"
+#include "common/tcp/MessageProtocol.h"
 
 #include <exception>
 #include <iostream>

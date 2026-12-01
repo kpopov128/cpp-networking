@@ -1,5 +1,5 @@
 #include "TcpClient.h"
-#include "MessageProtocol.h"
+#include "common/tcp/MessageProtocol.h"
 
 namespace networking
 {

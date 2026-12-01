@@ -1,7 +1,7 @@
 #pragma once
 
-#include "TcpSocket.h"
-#include "Thread.h"
+#include "common/tcp/TcpSocket.h"
+#include "common/utils/Thread.h"
 
 #include <functional>
 

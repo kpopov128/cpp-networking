@@ -2,10 +2,10 @@
 #include <string>
 #include <exception>
 
-#include "Socket.h"
+#include "common/Socket.h"
 #include "TcpClient.h"
-#include "NetworkRuntime.h"
-#include "MessageProtocol.h"
+#include "common/NetworkRuntime.h"
+#include "common/tcp/MessageProtocol.h"
 
 int main()
 {

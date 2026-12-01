@@ -18,10 +18,7 @@ add_library(common STATIC
 )
 
 target_include_directories(common PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/tcp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/udp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/utils"
+    "${PROJECT_SOURCE_DIR}"
 )
 
 find_package(Threads REQUIRED)

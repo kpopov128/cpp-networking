@@ -17,6 +17,7 @@ namespace networking
 #ifdef _WIN32
 
 using SocketHandle = SOCKET;
+using SocketAddressLength = int;
 
 inline constexpr SocketHandle InvalidSocket = INVALID_SOCKET;
 inline constexpr int SocketError = SOCKET_ERROR;
@@ -45,6 +46,7 @@ inline int ConfigureServerSocket(SocketHandle socket)
 #else
 
 using SocketHandle = int;
+using SocketAddressLength = socklen_t;
 
 inline constexpr SocketHandle InvalidSocket = -1;
 inline constexpr int SocketError = -1;

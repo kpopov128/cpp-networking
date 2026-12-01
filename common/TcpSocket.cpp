@@ -56,7 +56,7 @@ void TcpSocket::ConfigureServerSocket()
 
 int TcpSocket::Send(const void* data, int size)
 {
-    const auto sendResult = send(socketHandle, reinterpret_cast<const char*>(data), size, 0);
+    const auto sendResult = send(socketHandle, static_cast<const char*>(data), size, SendFlags);
 
     if (sendResult == SocketError)
         throw std::system_error(GetLastSocketError(), std::system_category(), "send() failed");
@@ -91,7 +91,7 @@ void TcpSocket::SendAll(const void* data, int size)
 
 int TcpSocket::Recv(void* buffer, int size)
 {
-    const auto recvResult = recv(socketHandle, reinterpret_cast<char*>(buffer), size, 0);
+    const auto recvResult = recv(socketHandle, static_cast<char*>(buffer), size, 0);
 
     if (recvResult == SocketError)
         throw std::system_error(GetLastSocketError(), std::system_category(), "recv() failed");

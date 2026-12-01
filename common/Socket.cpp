@@ -12,7 +12,7 @@ Socket::Socket(const int addressFamily, const int socketType, const int protocol
 
     if (socketHandle == InvalidSocket)
 	{
-        throw std::system_error(GetLastSocketError(), std::system_category(), "Failed to create TCP socket");
+        throw std::system_error(GetLastSocketError(), std::system_category(), "Failed to create socket!");
 	}
 }
 

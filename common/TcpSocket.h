@@ -9,7 +9,7 @@ class TcpSocket : public Socket
 {
 public:
     TcpSocket() : Socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) {}
-    explicit TcpSocket(SocketHandle socket) : Socket(std::move(socket)) {}
+    explicit TcpSocket(SocketHandle socket) : Socket(socket) {}
     TcpSocket Accept();
     void ConfigureServerSocket();
 

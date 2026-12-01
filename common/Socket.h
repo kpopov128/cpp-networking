@@ -12,10 +12,10 @@ class Socket
 protected:
     Socket(const int addressFamily, const int socketType, const int protocol);
     explicit Socket(SocketHandle socket) : socketHandle{socket} {}
+    Socket(Socket&& b) noexcept;
+    Socket(const Socket& b) = delete;
 
 public:
-	Socket(Socket&& b) noexcept;
-	Socket(const Socket& b) = delete;
     virtual ~Socket();
 
 	Socket& operator=(const Socket& b) = delete;

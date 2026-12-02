@@ -27,6 +27,7 @@ target_link_libraries(common PUBLIC Threads::Threads)
 if(WIN32)
     target_sources(common PRIVATE
         NetworkRuntimeWindows.cpp
+        SocketPlatformWindows.cpp
         utils/ShutdownHandlerWindows.cpp
     )
 
@@ -35,6 +36,7 @@ if(WIN32)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(common PRIVATE
         NetworkRuntimeLinux.cpp
+        SocketPlatformLinux.cpp
         utils/ShutdownHandlerLinux.cpp
     )
 

@@ -34,10 +34,14 @@ inline constexpr int SendFlags = MSG_NOSIGNAL;
 
 #endif
 
+struct SocketOptions
+{
+    bool reuseAddress{false};
+};
+
 int GetLastSocketError() noexcept;
 void CloseSocket(SocketHandle socket) noexcept;
 void ShutdownSocket(SocketHandle socket) noexcept;
-int ConfigureServerSocket(SocketHandle socket);
 void SetSocketOption(SocketHandle socket, int level, int option, int value);
 
 }

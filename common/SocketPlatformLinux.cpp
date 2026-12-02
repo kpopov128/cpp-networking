@@ -6,12 +6,6 @@
 namespace networking
 {
 
-int ConfigureServerSocket(SocketHandle socket)
-{
-    const int enabled = 1;
-    return setsockopt(socket, SOL_SOCKET, SO_REUSEADDR, &enabled, sizeof(enabled));
-}
-
 int GetLastSocketError() noexcept
 {
     return errno;

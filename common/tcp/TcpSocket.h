@@ -11,7 +11,6 @@ public:
     TcpSocket() : Socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) {}
     explicit TcpSocket(SocketHandle socket) : Socket(socket) {}
     TcpSocket Accept();
-    void ConfigureServerSocket();
 
     void Connect(const std::string& ipAddress, uint16_t port);
     void Listen(int backlog = SOMAXCONN);

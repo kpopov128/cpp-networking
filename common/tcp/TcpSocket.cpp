@@ -46,14 +46,6 @@ void TcpSocket::Connect(const std::string& ipAddress, uint16_t port)
     }
 }
 
-void TcpSocket::ConfigureServerSocket()
-{
-    if (0 != networking::ConfigureServerSocket(socketHandle))
-    {
-        throw std::system_error(GetLastSocketError(), std::system_category(), "ConfigureServerSocket() failed!");
-    }
-}
-
 int TcpSocket::Send(const void* data, int size)
 {
     const auto sendResult = send(socketHandle, static_cast<const char*>(data), size, SendFlags);

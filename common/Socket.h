@@ -23,6 +23,7 @@ public:
 
 	void Bind(const std::string& ipAddress, uint16_t port);
     void Close() noexcept;
+    void ConfigureSocket(const SocketOptions& socketOptions);
 
 protected:
     SocketHandle socketHandle{InvalidSocket};

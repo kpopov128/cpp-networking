@@ -11,6 +11,9 @@
 #include <cerrno>
 #endif
 
+#include <system_error>
+#include <string>
+
 namespace networking
 {
 
@@ -43,6 +46,12 @@ inline int ConfigureServerSocket(SocketHandle socket)
     return 0;
 }
 
+inline void SetSocketOption(SocketHandle socket, const int level, const int option, const int value)
+{
+    if (setsockopt(socket, level, option, reinterpret_cast<const char*>(&value), sizeof(value)) == SocketError)
+        throw std::system_error(GetLastSocketError(), std::system_category(), "Failed to change socket option: " + std::to_string(option));
+}
+
 #else
 
 using SocketHandle = int;
@@ -72,6 +81,12 @@ inline void CloseSocket(SocketHandle socket) noexcept
 inline void ShutdownSocket(SocketHandle socket) noexcept
 {
     shutdown(socket, SHUT_RDWR);
+}
+
+inline void SetSocketOption(SocketHandle socket, const int level, const int option, const int value)
+{
+    if (setsockopt(socket, level, option, &value, sizeof(value)) == SocketError)
+        throw std::system_error(GetLastSocketError(), std::system_category(), "Failed to change socket option: " + std::to_string(option));
 }
 
 #endif // #ifdef _WIN32

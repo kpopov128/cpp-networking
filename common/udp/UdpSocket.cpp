@@ -59,4 +59,28 @@ UdpSocket::ReceiveResult UdpSocket::RecvFrom(void* buffer, int size)
     return receiveRes;
 }
 
+void UdpSocket::JoinMulticastGroup(const std::string& groupAddress, const std::string& interfaceAddress)
+{
+    ChangeMulticastMembership(groupAddress, interfaceAddress, IP_ADD_MEMBERSHIP);
+}
+
+void UdpSocket::LeaveMulticastGroup(const std::string& groupAddress, const std::string& interfaceAddress)
+{
+    ChangeMulticastMembership(groupAddress, interfaceAddress, IP_DROP_MEMBERSHIP);
+}
+
+void UdpSocket::ChangeMulticastMembership(const std::string& groupAddress, const std::string& interfaceAddress, int operation)
+{
+    ip_mreq mreq{};
+
+    if (inet_pton(AF_INET, groupAddress.c_str(), &mreq.imr_multiaddr) != 1)
+        throw std::invalid_argument("Invalid multicast group IPv4 address: " + groupAddress);
+
+    if (inet_pton(AF_INET, interfaceAddress.c_str(), &mreq.imr_interface) != 1)
+        throw std::invalid_argument("Invalid multicast interface IPv4 address: " + interfaceAddress);
+
+    if (setsockopt(socketHandle, IPPROTO_IP, operation, reinterpret_cast<const char*>(&mreq), sizeof(mreq)) == SocketError)
+        throw std::system_error(GetLastSocketError(), std::system_category(), "Failed to change multicast membership: " + groupAddress);
+}
+
 }

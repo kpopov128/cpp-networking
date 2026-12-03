@@ -1,208 +1,183 @@
-# C++ Networking — Multithreaded TCP Client/Server
+# C++ Networking & Systems Programming Lab
 
-A hands-on C++ systems programming project exploring TCP networking, resource ownership, concurrency and scalable server architecture. The current implementation is a multithreaded TCP echo server with an event-driven connection lifecycle. The longer-term goal is to evolve it into a simulated financial exchange and trading platform, with measurable performance characteristics.
+A hands-on C++20 project exploring native socket programming, inter-process communication (IPC), concurrent server architecture and resource management. It combines a reusable networking library with small executable examples that demonstrate TCP and UDP communication.
 
-## Current status
+The project is under active development. Its focus is understanding operating-system networking primitives and their engineering trade-offs rather than providing a production-ready framework.
 
-The project currently supports concurrent client connections, framed application messages, blocking I/O, synchronized event delivery and automatic removal of disconnected clients. It is an educational engineering project under active development, not a production-ready trading system.
+## Implemented features
 
-- TCP client/server communication using socket abstractions.
-- Move-only socket ownership and RAII-based resource management.
-- A dedicated accept thread and one worker thread per client.
-- A central server event loop using a thread-safe access pattern around a standard queue.
-- Callback-based notification of client disconnection.
-- Automatic cleanup of completed client connections.
-- Echo responses using a separate application-level message protocol.
-- Blocking waits instead of idle polling.
+- IPv4 TCP client/server communication with concurrent client connections.
+- UDP unicast and multicast communication, including multiple multicast receivers on the same host.
+- RAII-based socket and thread abstractions with move-only resource ownership.
+- Application-level TCP message framing and handling of partial sends and receives.
+- Event-driven TCP connection lifecycle using mutexes, condition variables and an event queue.
+- Coordinated TCP server shutdown initiated by SIGINT on Linux.
+- Common and protocol-specific socket configuration with input validation and exception-based error reporting.
+- Platform-specific source files for Linux and Windows socket APIs, selected through CMake. Linux is the primary tested platform.
 
-## Architecture
+## Project structure
+
+```text
+common/                 Shared networking library
+  Socket.*              Base socket ownership and common configuration
+  SocketPlatform.*      Platform types, constants and function declarations
+  SocketPlatformLinux.cpp
+  SocketPlatformWindows.cpp
+  NetworkRuntime*       Platform networking initialization
+  tcp/                  TCP socket operations and message protocol
+  udp/                  UDP socket operations and multicast membership
+  utils/                RAII thread wrapper and shutdown handling
+tcp_server/             Multithreaded TCP echo server
+tcp_client/             Protocol-aware TCP client
+udp_sender/             UDP unicast sender
+udp_receiver/           UDP unicast receiver
+multicast_sender/       UDP multicast sender
+multicast_receiver/     UDP multicast receiver
+```
+
+## TCP architecture
+
+The server uses blocking socket I/O with a dedicated accept thread, a worker thread per connection and a central event consumer. Connection lifecycle events are separate from application message processing.
 
 ```mermaid
 flowchart TD
-    C[Multiple TCP clients] <-->|TCP messages| W[ClientConnection workers]
-    C -->|New TCP connections| A[Accept thread]
-    A -->|ClientAccepted + Socket| Q[Server event queue]
+    C[Multiple TCP clients] <-->|Framed messages| W[ClientConnection workers]
+    C -->|New connections| A[Accept thread]
+    A -->|ClientAccepted + TcpSocket| Q[Server event queue]
     W -->|ClientDisconnected + thread ID| Q
+    S[SIGINT handler] -->|ShutdownRequested| Q
     Q -->|mutex + condition variable| M[Main server event loop]
     M -->|Create / erase| R[Connection registry]
     R -->|Owns unique_ptr| W
 ```
 
-The server separates accepting connections, handling client traffic and managing connection ownership. The main thread is the sole owner and modifier of the connection registry; background threads communicate lifecycle events through the shared queue rather than modifying the registry directly.
-
-### Threading model
-
-| Thread | Responsibility | Blocking operation |
-| --- | --- | --- |
-| Main server thread | Consume lifecycle events, create and remove client connections | `condition_variable::wait()` |
-| Accept thread | Accept incoming TCP connections and publish acceptance events | `accept()` through `Socket::Accept()` |
-| Client worker (one per connection) | Receive messages, send echo responses and report completion | Blocking receive through `ReceiveMessage()` |
-
-This design is intentionally straightforward. It allows the implementation to focus on correctness and ownership before introducing non-blocking sockets or I/O multiplexing. Its main scalability limitation is the resource cost of dedicating a thread to every client.
-
-## Components
-
-| Component | Responsibility |
+| Thread | Responsibility |
 | --- | --- |
-| `TcpServer` | Bind and listen, start the accept thread, consume events and maintain active connections. |
-| `TcpServerEvent` | Represent connection acceptance and disconnection events with typed payloads. |
-| `ClientConnection` | Own an accepted socket, a disconnect callback and the worker thread servicing that connection. |
-| `Socket` | Socket abstraction used to transfer ownership and encapsulate socket operations. |
-| `Thread` | RAII thread abstraction used for worker and accept threads. |
-| `NetworkRuntime` | Network runtime object owned by the server, constructed before the listening socket. |
-| `MessageProtocol` | Application-level `SendMessage()` and `ReceiveMessage()` interface, separate from connection management. |
-| `main.cpp` | Create the server at `127.0.0.1:9000` and start its event loop. |
+| Main server thread | Consume lifecycle events and manage the connection registry |
+| Accept thread | Accept incoming connections and publish acceptance events |
+| Client worker | Receive application messages, send echo responses and report disconnection |
+| Linux signal thread | Wait for SIGINT using `sigwait()` and request shutdown |
 
-The server implementation resides in `TcpServer.h/.cpp`, `ClientConnection.h/.cpp` and `main.cpp`. Shared networking and protocol abstractions are separate dependencies.
+### Synchronization and ownership
 
-## Connection lifecycle
+The event queue follows a multiple-producer, single-consumer design. Producers publish events under a mutex and notify the consumer after releasing the lock. The consumer waits on a condition variable, rechecking the queue after waking to handle spurious wakeups.
 
-### Accepting a client
+The main thread exclusively modifies the connection registry. Accepted sockets are moved into events and then into `ClientConnection` objects. The registry owns connections through `std::unique_ptr`; worker threads notify the server through injected callbacks instead of directly modifying the registry.
 
-1. The accept thread blocks until a TCP client connects.
-2. The accepted socket is moved into a `TcpServerEvent` of type `eClientAccepted`.
-3. The event is pushed into `serverEvents` while holding `eventsMutex`.
-4. The mutex is released and `eventsCondition.notify_one()` wakes the consumer if necessary.
-5. The main thread removes the event from the queue, releases the mutex and constructs a `ClientConnection`.
-6. The connection is registered in `clientConnections`, an `unordered_map` keyed by `std::thread::id` and owning `std::unique_ptr<ClientConnection>` values.
+Connections are non-copyable and non-movable, keeping their address stable while workers capture `this`. RAII thread destruction joins workers before their dependent members are destroyed.
 
-### Handling messages
+### Application-level message protocol
 
-Each connection has its own worker thread. It repeatedly calls `networking::protocol::ReceiveMessage()` and, when a message is available, sends it back through `networking::protocol::SendMessage()`. A missing message ends the loop; a caught `std::exception` is logged and also leads to completion notification.
+TCP is an ordered byte stream and does not preserve application message boundaries. The protocol uses a four-byte unsigned length prefix in network byte order followed by the message payload.
 
-TCP provides an ordered byte stream rather than application message boundaries. The separate message protocol is responsible for preserving those boundaries; the server's business logic operates on messages instead of individual receive operations.
+```text
++----------------------+---------------------------+
+| uint32_t length      | Payload (length bytes)    |
+| Network byte order   | Maximum: 64 KiB           |
++----------------------+---------------------------+
+```
 
-### Disconnecting a client
+`SendAll()` and `RecvAll()` repeat socket operations until the requested data has been transferred or an error occurs. The protocol validates message lengths and distinguishes orderly closure before a new frame from premature closure during a frame.
+
+### Graceful shutdown (Linux)
+
+SIGINT is blocked and handled synchronously by a dedicated signal-waiting thread. The shutdown callback publishes a `ShutdownRequested` event. The server marks shutdown as requested, calls `Shutdown()` on the listening and connected sockets to interrupt blocking operations, clears the connection registry and joins the relevant worker and accept threads through RAII.
+
+This path has been exercised during local development; comprehensive shutdown-race and error-path testing remains future work.
+
+## UDP communication
+
+`UdpSocket` provides `SendTo()` and `RecvFrom()` for datagram communication. The receive result includes the sender's IPv4 address, port and received byte count.
+
+### Unicast
+
+The unicast example sends datagrams to a receiver at `127.0.0.1:9001`. Unlike TCP, UDP preserves datagram boundaries and does not require establishing a connection. Delivery and ordering are not guaranteed.
+
+### Multicast
+
+The multicast example uses group `239.255.0.1` and port `9001`. Each receiver enables address reuse before binding to `0.0.0.0:9001`, then joins the group through a system-selected interface. The sender sends directly to the group address without joining it.
 
 ```mermaid
-sequenceDiagram
-    participant W as Client worker
-    participant Q as Event queue
-    participant M as Main server thread
-    participant R as Connection registry
-    W->>W: Receive loop ends or communication error
-    W->>Q: Enqueue ClientDisconnected with current thread ID
-    W->>M: notify_one()
-    M->>Q: Pop disconnect event
-    M->>R: erase(thread ID)
-    R->>W: Destroy connection and join worker
+flowchart LR
+    S[UDP sender] --> G[239.255.0.1:9001]
+    G --> R1[Receiver 1]
+    G --> R2[Receiver 2]
+    G --> R3[Receiver 3]
 ```
 
-The callback is injected by `TcpServer` when the connection is constructed. `ClientConnection` does not need a direct dependency on `TcpServer` or its synchronization objects.
+`JoinMulticastGroup()` and `LeaveMulticastGroup()` use `IP_ADD_MEMBERSHIP` and `IP_DROP_MEMBERSHIP`. The local multi-receiver example and disabling multicast loopback on the Linux sender have been manually tested. Multicast forwarding across networks requires appropriate network infrastructure and has not been verified here.
 
-The callback publishes the ID returned by `std::this_thread::get_id()`, avoiding access to the thread wrapper from the worker during its construction. Destruction is handled by the main thread, avoiding an attempt by a worker to join itself.
+## Socket configuration
 
-## Concurrency and synchronization
+Common settings are defined in `SocketOptions`, while `TcpSocketOptions` and `UdpSocketOptions` extend the base structure. The public `Configure()` member functions apply common settings through the protected base implementation and then apply protocol-specific settings.
 
-The shared event queue implements a multiple-producer, single-consumer pattern. The accept thread and client workers publish events, while the main thread consumes them.
+| Configuration field | Socket option | Default |
+| --- | --- | --- |
+| `reuseAddress` | `SO_REUSEADDR` | `false` |
+| `noDelay` | `TCP_NODELAY` | `false` |
+| `keepAlive` | `SO_KEEPALIVE` | `false` |
+| `multicastTTL` | `IP_MULTICAST_TTL` | `1` |
+| `multicastLoop` | `IP_MULTICAST_LOOP` | `true` |
+| `broadcast` | `SO_BROADCAST` | `false` |
 
-The consumer uses the following synchronization pattern:
+The defaults above are configuration-structure defaults. Options are applied when `Configure()` is called. TTL is validated in the range 0–255 before configuration begins. The platform-specific `SetSocketOption()` wraps `setsockopt()` and reports failures through `std::system_error`.
 
-```cpp
-std::unique_lock lock(eventsMutex);
+The multicast loopback option has different semantics on Linux and Winsock: it affects sending on Linux and receiving on Winsock. Windows behavior still needs practical verification. Broadcast configuration is implemented, but a dedicated broadcast example has not yet been added.
 
-while (serverEvents.empty())
-{
-    eventsCondition.wait(lock);
-}
+## Build and run (Linux)
 
-serverEvent = std::move(serverEvents.front());
-serverEvents.pop();
+Requirements: CMake 3.15 or later, a C++20-compatible compiler, and system threading/socket support.
+
+```bash
+git clone https://github.com/kpopov128/cpp-networking.git
+cd cpp-networking
+cmake -S . -B build
+cmake --build build -j
 ```
 
-- The queue is accessed under a common mutex.
-- `wait()` atomically releases the mutex and enters the waiting state, allowing producers to acquire the mutex.
-- The mutex is reacquired before `wait()` returns.
-- The loop rechecks the queue to handle spurious wakeups.
-- Producers store the event before notifying the consumer; notifications themselves are not persistent, but queued events are.
-- Connection creation and destruction occur outside the queue's critical section.
+Executables are placed in `build/bin/`.
 
-An earlier implementation repeatedly polled the queue, resulting in unnecessary CPU usage. Replacing polling with a condition variable reduced observed idle CPU utilization from approximately 24% to 0% in a local manual test. This is an informal observation, not a controlled benchmark.
+**TCP:** Start these in separate terminals from the repository root:
 
-## Ownership and lifetime management
+```bash
+./build/bin/tcp_server
+./build/bin/tcp_client
+```
 
-The project uses RAII and explicit ownership transfer as core design principles.
+Start additional clients to exercise concurrent connections. Enter a message to receive its echo. Type `exit` in a client to disconnect; press Ctrl+C in the server terminal to exercise Linux shutdown.
 
-- Accepted sockets are moved from the accept thread into events and then into client connection objects.
-- The connection registry owns connection objects through `std::unique_ptr`.
-- `ClientConnection` is neither copyable nor movable, keeping its address stable while the worker captures `this`.
-- The socket and disconnect callback are declared before the worker thread, ensuring they are initialized before the worker starts.
-- Members are destroyed in reverse declaration order, so the RAII thread wrapper is destroyed before the callback and socket.
-- Erasing a registry entry destroys the owned connection rather than leaving an empty smart pointer in the registry.
+**UDP unicast:**
 
-The event structure uses an enum and optional payloads rather than a dynamically allocated polymorphic hierarchy:
+```bash
+./build/bin/udp_receiver
+./build/bin/udp_sender
+```
 
-| Event | Payload |
-| --- | --- |
-| `eClientAccepted` | `std::optional<Socket>` containing the accepted socket |
-| `eClientDisconnected` | `std::optional<std::thread::id>` containing the completed worker ID |
+**UDP multicast:** Start `./build/bin/multicast_receiver` in several terminals, then start `./build/bin/multicast_sender` in another terminal. Enter a message and verify that each receiver prints it. Stop the unicast receiver first because the examples share UDP port 9001.
 
-The explicit converting constructors initialize the appropriate event type and payload. The current default constructor is used for the consumer's temporary event, which is assigned before inspection.
+Addresses and ports are currently defined in the example source files.
 
-## Running and testing
+## Verification and limitations
 
-The current server entry point binds to the loopback interface on TCP port `9000`. Start the server executable built from the full project, then start one or more compatible client executables and send messages. The server echoes each message back to its originating client.
+Manual Linux development checks include TCP echo communication, multiple simultaneous clients, disconnect cleanup, idle waiting, SIGINT shutdown, UDP unicast, UDP multicast with multiple local receivers and multicast loopback behavior.
 
-The protocol-aware client should be used for testing rather than assuming raw text sent with a generic TCP tool is a valid application message.
-
-Exact build commands and dependencies are not documented here because the complete build configuration and shared source files were not included in the server snapshot used to prepare this README.
-
-### Manual verification
-
-- Connect a client and verify its echo response.
-- Connect multiple clients and verify that each can communicate independently.
-- Disconnect clients individually and verify that their connection objects are removed.
-- Leave the server idle and verify that CPU utilization remains near zero.
-- Connect and disconnect repeatedly to exercise event delivery and resource cleanup.
-
-Concurrent client communication, disconnect cleanup and idle waiting have been manually exercised during development. Automated tests and systematic stress tests are planned.
-
-## Current limitations
-
-- No coordinated graceful shutdown yet: the accept loop and server event loop run indefinitely, and workers may block in receive operations.
-- One thread per connection limits scalability for large numbers of concurrent clients.
-- Comprehensive handling of accept failures, transport errors and shutdown races remains to be implemented.
-- The event payload invariant is not enforced by the type system because the fields are public.
-- No production security, authentication, TLS or trading functionality is implemented at this stage.
-- No controlled latency, throughput or resource-usage benchmarks are available yet.
+- The current implementation uses blocking I/O and one worker per TCP connection; it is not yet a scalable readiness-based server.
+- Windows platform abstractions exist, but full Windows build and runtime compatibility are not verified. Windows signal-based shutdown is unfinished.
+- Automated tests, controlled performance benchmarks, fault injection and comprehensive lifecycle testing are not yet available.
+- No TLS, authentication, database persistence or production trading functionality is implemented.
 
 ## Roadmap
 
-### 1. Complete the TCP foundation
+- [x] TCP client/server and length-prefixed message protocol
+- [x] RAII resource ownership and concurrent connection handling
+- [x] Synchronized event queue and Linux shutdown path
+- [x] UDP unicast and multicast examples
+- [x] Common and protocol-specific socket configuration
+- [ ] UDP broadcast example and packet inspection with tcpdump or Wireshark
+- [ ] Non-blocking sockets and readiness-based I/O (`select`, `poll`, `epoll`)
+- [ ] Alternative TCP server without a dedicated worker per client
+- [ ] Automated tests and reproducible latency, throughput and resource measurements
+- [ ] Explore SQL persistence and integration with PostgreSQL
+- [ ] Explore Boost.Asio and TLS
 
-- [x] TCP echo communication and application-level message framing
-- [x] RAII resource ownership
-- [x] Concurrent client handling
-- [x] Blocking producer–consumer event loop
-- [x] Connection cleanup through disconnect callbacks
-- [ ] Graceful shutdown: stop accepting, interrupt blocking I/O, finish workers and release resources
-- [ ] Socket options and robust error handling (`SO_REUSEADDR`, `TCP_NODELAY`)
-- [ ] Automated protocol and lifecycle tests
-
-### 2. Explore networking and scalable I/O
-
-- [ ] Inspect TCP handshakes, retransmissions and connection states using Wireshark or tcpdump
-- [ ] UDP unicast and multicast communication
-- [ ] Non-blocking sockets and I/O multiplexing (`select`, `poll`, Linux `epoll`)
-- [ ] Compare thread-per-client and event-driven I/O models
-- [ ] Load testing, latency distributions, throughput and resource measurements
-
-### 3. Evolve into a simulated financial exchange
-
-- [ ] Define a binary trading protocol and order lifecycle
-- [ ] Implement an order book and matching engine
-- [ ] Publish market data and trade updates
-- [ ] Support reconnect and state synchronization
-- [ ] Explore transaction journaling, deterministic replay and recovery
-- [ ] Add basic simulated risk controls
-- [ ] Optionally consume public exchange market data without placing real orders
-
-### 4. Visualization and performance engineering
-
-- [ ] Qt client for visualizing orders, trades and market data
-- [ ] Profile allocation overhead, contention and cache locality
-- [ ] Compare optimization approaches against reproducible benchmarks
-
-## Engineering objectives
-
-The project emphasizes understanding the trade-offs behind each implementation rather than adopting complexity prematurely. It provides a practical foundation for modern C++, TCP/IP networking, Linux systems programming, concurrent software design and performance engineering.
+A possible longer-term direction is a simulated financial exchange, including an order book, market-data distribution, connection recovery and state synchronization. These are future extensions, not existing features.

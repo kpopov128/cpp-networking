@@ -26,6 +26,14 @@ void TcpSocket::Listen(int backlog)
     }
 }
 
+void TcpSocket::Configure(const TcpSocketOptions& socketOptions)
+{
+    Socket::Configure(socketOptions);
+
+    SetSocketOption(socketHandle, SOL_SOCKET, SO_KEEPALIVE, socketOptions.keepAlive);
+    SetSocketOption(socketHandle, IPPROTO_TCP, TCP_NODELAY, socketOptions.noDelay);
+}
+
 void TcpSocket::Connect(const std::string& ipAddress, uint16_t port)
 {
     sockaddr_in serverAddress{};

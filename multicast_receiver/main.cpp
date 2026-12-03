@@ -12,10 +12,10 @@ int main()
 
     UdpSocket udpReceiver;
 
-    SocketOptions socketOptions;
+    UdpSocketOptions socketOptions;
     socketOptions.reuseAddress = true;
 
-    udpReceiver.ConfigureSocket(socketOptions);
+    udpReceiver.Configure(socketOptions);
     udpReceiver.Bind("0.0.0.0", 9001);
     udpReceiver.JoinMulticastGroup("239.255.0.1", "0.0.0.0");
 

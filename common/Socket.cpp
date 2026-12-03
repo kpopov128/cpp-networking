@@ -69,7 +69,7 @@ void Socket::Close() noexcept
 	}
 }
 
-void Socket::ConfigureSocket(const SocketOptions& socketOptions)
+void Socket::Configure(const SocketOptions& socketOptions)
 {
     SetSocketOption(socketHandle, SOL_SOCKET, SO_REUSEADDR, socketOptions.reuseAddress);
 }

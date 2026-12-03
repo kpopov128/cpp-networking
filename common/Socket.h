@@ -7,6 +7,11 @@
 namespace networking
 {
 
+struct SocketOptions
+{
+    bool reuseAddress{false};
+};
+
 class Socket
 {
 protected:
@@ -14,6 +19,8 @@ protected:
     explicit Socket(SocketHandle socket) : socketHandle{socket} {}
     Socket(Socket&& b) noexcept;
     Socket(const Socket& b) = delete;
+
+    void Configure(const SocketOptions& socketOptions);
 
 public:
     virtual ~Socket();
@@ -23,7 +30,6 @@ public:
 
 	void Bind(const std::string& ipAddress, uint16_t port);
     void Close() noexcept;
-    void ConfigureSocket(const SocketOptions& socketOptions);
 
 protected:
     SocketHandle socketHandle{InvalidSocket};

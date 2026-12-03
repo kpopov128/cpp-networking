@@ -6,6 +6,18 @@
 namespace networking
 {
 
+void UdpSocket::Configure(const UdpSocketOptions& socketOptions)
+{
+    if (socketOptions.multicastTTL < 0 || socketOptions.multicastTTL > 255)
+        throw std::invalid_argument("Invalid socket option multicastTTL accepted values are in the interval [0,255] ->" + std::to_string(socketOptions.multicastTTL));
+
+    Socket::Configure(socketOptions);
+
+    SetSocketOption(socketHandle, IPPROTO_IP, IP_MULTICAST_TTL, socketOptions.multicastTTL);
+    SetSocketOption(socketHandle, IPPROTO_IP, IP_MULTICAST_LOOP, socketOptions.multicastLoop);
+    SetSocketOption(socketHandle, SOL_SOCKET, SO_BROADCAST, socketOptions.broadcast);
+}
+
 void UdpSocket::SendTo(const void* data, int size, const std::string& ipAddress, uint16_t port)
 {
     if (size < 0)

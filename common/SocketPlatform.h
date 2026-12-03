@@ -6,6 +6,7 @@
 #else
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <arpa/inet.h>
 #include <unistd.h>
 #include <cerrno>
@@ -33,11 +34,6 @@ inline constexpr int SocketError = -1;
 inline constexpr int SendFlags = MSG_NOSIGNAL;
 
 #endif
-
-struct SocketOptions
-{
-    bool reuseAddress{false};
-};
 
 int GetLastSocketError() noexcept;
 void CloseSocket(SocketHandle socket) noexcept;

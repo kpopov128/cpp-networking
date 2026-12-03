@@ -12,9 +12,9 @@ TcpServer::TcpServer(const std::string& address, uint16_t port)
     std::cout << "Server socket created!" << std::endl;
 
     std::cout << "Configuring server socket ... " << std::endl;
-    SocketOptions socketOptions;
+    TcpSocketOptions socketOptions;
     socketOptions.reuseAddress = true;
-    serverSocket.ConfigureSocket(socketOptions);
+    serverSocket.Configure(socketOptions);
 
     std::cout << "Binding server socket to address : " << address << ":" << port << "..." << std::endl;
 

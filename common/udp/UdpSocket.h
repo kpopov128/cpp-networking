@@ -5,6 +5,13 @@
 namespace networking
 {
 
+struct UdpSocketOptions : public SocketOptions
+{
+    int multicastTTL{1};
+    bool multicastLoop{true};
+    bool broadcast{false};
+};
+
 class UdpSocket : public Socket
 {
 public:
@@ -17,6 +24,8 @@ public:
 
 public:
     UdpSocket() : Socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP) {}
+
+    void Configure(const UdpSocketOptions& socketOptions);
 
     void SendTo(const void* data, int size, const std::string& ipAddress, uint16_t port);
     ReceiveResult RecvFrom(void* buffer, int size);

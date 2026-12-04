@@ -1,18 +1,52 @@
-# Build output
-/build/
+# Build directories
+build/
+build-*/
+cmake-build-*/
 /vs_project/
+
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+CTestTestfile.cmake
+.ninja_deps
+.ninja_log
+build.ninja
+
+# Qt Creator
+*.user
+*.user.*
+.qtc/
+.qtc_clangd/
 
 # Visual Studio
 .vs/
-*.user
 *.suo
 *.VC.db
 *.VC.opendb
 
-# Temporary files
+# Compiled object files
+*.o
 *.obj
+
+# Compiled libraries
+*.a
+*.lib
+*.so
+*.so.*
+*.dll
+*.dylib
+
+# Executables
+*.exe
+
+# Debug files
 *.pdb
 *.ilk
-*.exe
-# Generated build files
-build/
+
+# Editor and temporary files
+.cache/
+*.swp
+*.tmp
+*~

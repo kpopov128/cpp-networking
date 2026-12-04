@@ -11,6 +11,9 @@ int main()
     NetworkRuntime netRuntime;
 
     UdpSocket udpSender;
+    UdpSocketOptions socketOptions;
+
+    udpSender.Configure(socketOptions);
 
     while (true)
     {
